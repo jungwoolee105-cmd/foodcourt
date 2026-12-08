@@ -195,7 +195,7 @@ details.card summary{cursor:pointer;font-weight:700;min-height:28px}
 tr.lowrow td{background:var(--redbg)}
 .lt{table-layout:fixed;font-size:13px}.lt th,.lt td{padding:7px 6px}
 .lt th:nth-child(1){width:72px}.lt th:nth-child(3){width:48px}.lt th:nth-child(4){width:44px}.lt th:nth-child(5){width:74px}
-.lt td.mn{white-space:normal;overflow-wrap:anywhere}.few{display:inline-block;font-size:11px;font-weight:600;color:var(--sub);border:1px solid var(--line);border-radius:999px;padding:0 6px;white-space:nowrap}.lt .sb{font-size:11px;color:var(--sub);font-weight:400}
+.lt td.mn{white-space:normal;overflow-wrap:anywhere}.lt .sb{font-size:11px;color:var(--sub);font-weight:400}
 @media(max-width:600px){.lt{table-layout:auto}}
 </style>
 <details class="card" id="all"><summary>선택 기간 전체 메뉴 <span class="muted" id="acount"></span></summary><div class="scroll" style="margin-top:10px" id="atab"></div></details>
@@ -222,7 +222,7 @@ tr.lowrow td{background:var(--redbg)}
   <div class="scroll" id="atable"></div>
 </section>
 
-<p class="muted" style="margin-top:16px">3점 척도: G(만족)=3, N(보통)=2, B(불만)=1. 평균 만족도(응답 기준) = 기간 내 모든 응답의 (G×3 + N×2 + B×1) ÷ 전체 응답 수 — 한 사람당 한 표. 메뉴 단순 평균 = 메뉴별 평균을 응답 수와 관계없이 같은 비중으로 평균 — 기존 엑셀 방식과 비교용. 메뉴 영향 = 기간 평균 − 그 메뉴를 뺀 평균 (응답이 많고 점수가 낮을수록 크게 나와요). 응답이 0건인 메뉴(테이크아웃 등)는 평균에서 제외해요. 주는 월요일 시작 기준이에요.</p>
+<p class="muted" style="margin-top:16px">3점 척도: G(만족)=3, N(보통)=2, B(불만)=1. 평균 = (G×3 + N×2 + B×1) ÷ 응답 수. 메뉴 영향 = 기간 평균 − 그 메뉴를 뺀 평균 (응답이 많고 점수가 낮을수록 크게 나와요). 응답이 0건인 메뉴(테이크아웃 등)는 평균에서 제외해요. 주는 월요일 시작 기준이에요.</p>
 </div>
 <div id="mpage" hidden>
 <style>
@@ -261,7 +261,7 @@ const firebaseConfig = {
     storageBucket: "ncfoodcourt-a.firebasestorage.app",
     messagingSenderId: "599830325687",
     appId: "1:599830325687:web:7721c922017feed50ce032",
-    measurementId: "G-6GS41B
+    measurementId: "G-6GS41BS9B6"
 };
 </script>
 <!-- ▲▲▲ Firebase 설정값 끝 ▲▲▲ (아래는 고치지 않아도 돼요) -->
@@ -376,11 +376,10 @@ function render(){
   const fr=filt(all),cur=fr.filter(r=>keyOf(r.date,st.gran)===st.key);
   const prevRows=i>0?fr.filter(r=>keyOf(r.date,st.gran)===ks[i-1]):[];
   const a=agg(cur),p=agg(prevRows),rated=cur.filter(r=>r.G+r.N+r.B>0),lows=cur.filter(isLow);
-  const simple=rated.length?rated.reduce((t,r)=>t+r2(agg([r]).avg),0)/rated.length:null;
   let delta='이전 기간 없음';
   if(a.avg!=null&&p.avg!=null){const d=a.avg-p.avg;delta=`이전 대비 <span class="${d>=0?'up':'dn'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(2)}</span>`}
   $('kpis').innerHTML=`
-    <div class="card kpi"><div class="muted">평균 만족도 <span title="응답한 사람 전체의 점수를 평균 (한 사람당 한 표)">· 응답 기준</span></div><div class="v">${show(a.avg)}</div><div class="d">${delta}</div><div class="d">메뉴 단순 평균 <b>${show(simple)}</b> <span title="메뉴별 평균을 응답 수와 관계없이 똑같은 비중으로 다시 평균">ⓘ</span></div></div>
+    <div class="card kpi"><div class="muted">평균 만족도</div><div class="v">${show(a.avg)}</div><div class="d">${delta}</div></div>
     <div class="card kpi"><div class="muted">응답 수</div><div class="v">${a.n.toLocaleString()}</div><div class="d">${p.n?'이전 '+p.n.toLocaleString()+'건':'&nbsp;'}</div></div>
     <div class="card kpi"><div class="muted">평가된 메뉴</div><div class="v">${rated.length}</div><div class="d">전체 ${cur.length}개 중</div></div>
     <div class="card kpi${lows.length?' alert':''}"><div class="muted">저평점 메뉴 (≤ ${LIMIT})</div><div class="v">${lows.length}</div><div class="d">${lows.length?'아래 목록 확인':'없음'}</div></div>`;
@@ -391,7 +390,7 @@ function render(){
   $('ctab').innerHTML=corners.length?`<table class="stack"><thead><tr><th>코너</th>${meals.map(m=>`<th class="n">${m}</th>`).join('')}<th class="n">전체</th><th class="n">응답</th></tr></thead><tbody>${corners.map(c=>{const rs=cur.filter(r=>r.corner===c);return `<tr><td>${esc(c)}</td>${meals.map(m=>cell(rs.filter(r=>r.meal===m))).join('')}${cell(rs)}<td class="n">${agg(rs).n}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted">이 기간에 평가된 코너가 없어요.</p>';
   // 저평점
   const sorted=lows.slice().sort((x,y)=>agg([x]).avg-agg([y]).avg);
-  $('ltab').innerHTML=sorted.length?`<table class="stack lt"><thead><tr><th>날짜</th><th>메뉴</th><th class="n">평균</th><th class="n">응답</th><th class="n">G/N/B</th></tr></thead><tbody>${sorted.map(r=>`<tr class="lowrow"><td>${label(r.date,'day')}<div class="sb">${esc(r.meal)}</div></td><td class="mn">${esc(r.menu)}${r.G+r.N+r.B<5?' <span class="few" title="응답이 5건 미만이라 점수가 크게 흔들릴 수 있어요">응답 적음</span>':''}<div class="sb">${esc(r.corner)}</div></td><td class="n low">${show(agg([r]).avg)}</td><td class="n">${r.G+r.N+r.B}</td><td class="n">${r.G}/${r.N}/${r.B}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">이 기간에는 2.7점 이하 메뉴가 없어요.</p>';
+  $('ltab').innerHTML=sorted.length?`<table class="stack lt"><thead><tr><th>날짜</th><th>메뉴</th><th class="n">평균</th><th class="n">응답</th><th class="n">G/N/B</th></tr></thead><tbody>${sorted.map(r=>`<tr class="lowrow"><td>${label(r.date,'day')}<div class="sb">${esc(r.meal)}</div></td><td class="mn">${esc(r.menu)}<div class="sb">${esc(r.corner)}</div></td><td class="n low">${show(agg([r]).avg)}</td><td class="n">${r.G+r.N+r.B}</td><td class="n">${r.G}/${r.N}/${r.B}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">이 기간에는 2.7점 이하 메뉴가 없어요.</p>';
   // 영향 분석
   renderImpact(cur);
   // 전체
