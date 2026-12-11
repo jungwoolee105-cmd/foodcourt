@@ -271,6 +271,7 @@ tr.lowrow td{background:var(--redbg)}
   <div class="vdrop" id="vDrop">
     <button class="btn pri" type="button" id="vPick">VOC 카드 사진 올리기</button>
     <input type="file" id="vFile" accept="image/*" multiple hidden>
+    <button class="btn sm" type="button" id="vDiag" hidden>AI 연결 점검</button>
     <div class="msg" id="vMsg">휴대폰으로 찍은 VOC 카드 사진을 올리면 AI가 손글씨를 읽어 정리해요. 저장하기 전에 내용을 확인하고 고칠 수 있어요.</div>
   </div>
   <div id="vReview"></div>
@@ -796,7 +797,7 @@ function vSubscribe(){
 }
 function openVoc(){
   if(!st.v.week){const ds=Object.keys(st.days).sort();st.v.week=monday(fmt(new Date()))}
-  $('vUp').hidden=!can('upload');
+  $('vUp').hidden=!can('upload');$('vDiag').hidden=!(st.me&&st.me.role==='owner');
   if(!vUnsub)vSubscribe();
   renderDrafts();renderVocList();
 }
@@ -823,7 +824,7 @@ JSON만 출력하세요: {"date":"","meal":"","code":"","items":[{"text":"","typ
 function shrink(file){
   return new Promise((ok,no)=>{
     const img=new Image(),url=URL.createObjectURL(file);
-    img.onload=()=>{const k=Math.min(1,1400/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.8).split(',')[1])};
+    img.onload=()=>{const lim=/iPhone|iPad|Android|Mobile/i.test(navigator.userAgent)?1200:1400,k=Math.min(1,lim/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',0.8).split(',')[1])};
     img.onerror=()=>{URL.revokeObjectURL(url);no(new Error('사진 형식을 읽지 못했어요. JPG 또는 PNG 사진으로 올려 주세요 (아이폰은 설정 › 카메라 › 포맷 › 「높은 호환성」).'))};
     img.src=url;
   });
@@ -833,7 +834,8 @@ async function aiInit(){
   const A=await import(AI_SDK+'firebase-app.js'),M=await import(AI_SDK+'firebase-ai.js');
   const app=(A.getApps().find(x=>x.name==='voc-ai'))||A.initializeApp(cfg,'voc-ai');
   const key=(typeof recaptchaSiteKey!=='undefined'&&recaptchaSiteKey&&!/여기에/.test(recaptchaSiteKey))?recaptchaSiteKey:'';
-  if(key){const C=await import(AI_SDK+'firebase-app-check.js');try{C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(key),isTokenAutoRefreshEnabled:true})}catch(e){console.warn('AppCheck',e)}}
+  window.__ac={key:key?key.slice(0,6)+'…'+key.slice(-4):'',init:'',err:''};
+  if(key){try{const C=await import(AI_SDK+'firebase-app-check.js');window.__ac.C=C;window.__ac.inst=C.initializeAppCheck(app,{provider:new C.ReCaptchaEnterpriseProvider(key),isTokenAutoRefreshEnabled:true});window.__ac.init='ok'}catch(e){window.__ac.init='fail';window.__ac.err=String(e&&e.message||e);console.warn('AppCheck',e)}}
   aiCore={M,ai:M.getAI(app,{backend:new M.GoogleAIBackend()})};return aiCore;
 }
 function aiErr(e){
@@ -847,7 +849,8 @@ function aiErr(e){
   else if(/quota|429|RESOURCE_EXHAUSTED/i.test(t))hint='AI 하루 무료 사용량을 초과했어요. 내일 다시 시도하거나, 잠시 뒤 다시 올려 주세요.';
   else if(/timeout/i.test(t))hint='AI 응답이 너무 오래 걸려 중단했어요. 사진을 조금 더 가까이·밝게 찍어 다시 올려 보세요.';
   else if(/not found|404|not supported/i.test(t))hint='사용 가능한 AI 모델을 찾지 못했어요.';
-  else if(/Failed to fetch|Failed to load|dynamically imported|NetworkError/i.test(t))hint='AI 도구를 불러오지 못했어요. 인터넷 연결이나 회사 보안망 차단을 확인해 주세요.';
+  else if(/Load failed|Failed to fetch|NetworkError|network error/i.test(t))hint='AI 서버와 연결이 계속 끊겼어요. 와이파이·데이터 연결을 바꾸거나, 아이폰은 설정 › Safari의 콘텐츠 차단기·iCloud 비공개 릴레이를 잠시 끄고 다시 시도해 주세요.';
+  else if(/Failed to load|dynamically imported/i.test(t))hint='AI 도구를 불러오지 못했어요. 인터넷 연결이나 회사 보안망 차단을 확인해 주세요.';
   else if(/permission|403|PERMISSION_DENIED/i.test(t))hint='AI 사용 권한이 없어요.';
   return hint+raw;
 }
@@ -864,8 +867,8 @@ async function readCard(file,onStep){
   onStep&&onStep('사진 준비 중');
   const b64=await withTimeout(shrink(file),20000,'사진 변환');
   onStep&&onStep('AI 연결 중');
-  const {M,ai}=await withTimeout(aiInit(),30000,'AI 도구 불러오기');let last,tos=0;
-  for(const name of AI_MODELS){
+  const {M,ai}=await withTimeout(aiInit(),30000,'AI 도구 불러오기');let last,tos=0,nets=0;
+  const list=AI_MODELS.slice();for(let li=0;li<list.length;li++){const name=list[li].replace('__retry__','');
     try{onStep&&onStep('AI가 읽는 중 ('+name+')');
       const parts=[VPROMPT,{inlineData:{data:b64,mimeType:'image/jpeg'}}],base={responseMimeType:'application/json',temperature:0.1};
       let res;
@@ -875,6 +878,7 @@ async function readCard(file,onStep){
       return parseAI(res.response.text());
     }catch(e){last=e;console.warn('AI model failed',name,e);const m=String(e&&e.message||e);
       if(/timeout/i.test(m)&&++tos>=3)break;
+      if(/Load failed|Failed to fetch|NetworkError|network error|ERR_|aborted/i.test(m)){if(++nets>=4)break;onStep&&onStep('연결이 끊겨 다시 시도 ('+nets+')');await new Promise(r=>setTimeout(r,2000));if(nets%2)list.splice(li+1,0,'__retry__'+name);continue}
       if(/OVERLOADED|overloaded|\b429\b|\b503\b|UNAVAILABLE|RESOURCE_EXHAUSTED|try again later/i.test(m)){onStep&&onStep('서버가 붐벼 다른 모델로 다시 시도');await new Promise(r=>setTimeout(r,2500));continue}
       if(!/not found|404|not supported|deprecated|unsupported model|timeout/i.test(m))break}
   }
@@ -893,6 +897,17 @@ async function vHandle(files){
   }
   vMsg(`${ok}장 인식 완료 · 아래에서 내용을 확인하고 「저장」을 눌러 주세요. 손글씨라 틀린 글자가 있을 수 있어요.`);
 }
+$('vDiag').onclick=async()=>{
+  const out=[];const say_=(t,e)=>vMsg(t,e);say_('점검 중…');
+  try{
+    out.push('현재 주소: '+location.host);
+    out.push('config.js reCAPTCHA 키: '+((typeof recaptchaSiteKey!=='undefined'&&recaptchaSiteKey&&!/여기에/.test(recaptchaSiteKey))?'있음':'없음'));
+    aiCore=null;await withTimeout(aiInit(),30000,'AI 도구 불러오기');
+    const a=window.__ac||{};out.push('App Check 시작: '+(a.init==='ok'?'성공':a.init==='fail'?'실패 ('+a.err+')':'키가 없어 건너뜀'));
+    if(a.init==='ok'){try{const t=await withTimeout(a.C.getToken(a.inst,true),20000,'인증표 발급');out.push('인증표 발급: 성공 ✅ (길이 '+String(t.token||'').length+')')}catch(e){out.push('인증표 발급: 실패 ❌ '+String(e&&e.message||e).slice(0,200))}}
+    say_(out.join(' · '),!/성공 ✅/.test(out.join()));
+  }catch(e){say_(out.join(' · ')+' · 오류: '+String(e&&e.message||e).slice(0,200),true)}
+};
 $('vPick').onclick=()=>$('vFile').click();
 $('vFile').onchange=e=>{vHandle([...e.target.files]);e.target.value=''};
 const vd=$('vDrop');
