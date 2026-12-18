@@ -1154,9 +1154,10 @@ const AI_SDK='https://www.gstatic.com/firebasejs/13.4.0/';
 const VTYPES=['칭찬','불만','건의','기타'],VMEALS=['조식','중식','석식'];
 st.v={week:null,items:[],drafts:[],edit:null,open:new Set()};
 let vUnsub=null,aiCore=null;
-// 검색할 때는 주차와 관계없이 전체 기간을 실시간으로 불러와요
+// 검색할 때는 주차와 관계없이 최근 3개월을 실시간으로 불러와요
 let vAllUnsub=null;
-function vAllStart(){if(vAllUnsub||!fs)return;st.v.all=null;vAllUnsub=fs.collection('vocs').onSnapshot(q=>{st.v.all=q.docs.map(d=>({id:d.id,...d.data()}));renderVocList()},e=>vMsg('전체 검색을 하지 못했어요: '+fbErr(e),true))}
+function vAllStart(){if(vAllUnsub||!fs)return;st.v.all=null;vAllUnsub=fs.collection('vocs').where('date','>=',vSince()).onSnapshot(q=>{st.v.all=q.docs.map(d=>({id:d.id,...d.data()}));renderVocList()},e=>vMsg('검색을 하지 못했어요: '+fbErr(e),true))}
+function vSince(){const d=new Date();d.setMonth(d.getMonth()-3);return fmt(d)}
 function vAllStop(){if(vAllUnsub){vAllUnsub();vAllUnsub=null}if(st.v)st.v.all=null}
 function vStop(){vAllStop();if(vUnsub){vUnsub();vUnsub=null}st.v={week:null,items:[],drafts:[],edit:null,open:new Set()}}
 function vMsg(t,err){const m=$('vMsg');m.textContent=t;m.className='msg'+(err?' err':'')}
@@ -1356,12 +1357,12 @@ function renderVocList(){
   if($('vpage').hidden||!st.v.week)return;
   const a=st.v.week,b=weekEnd(a),ty=$('vType').value,ml=$('vMeal').value,q=$('vQ').value.trim().toLowerCase(),no=$('vNo').checked;
   const searching=!!q;
-  $('vWeekLbl').textContent=searching?`전체 기간 검색 · 「${$('vQ').value.trim()}」`:label(a,'week');
-  if(searching&&!st.v.all){$('vList').innerHTML='<p class="muted">전체 기간에서 찾는 중…</p>';return}
+  $('vWeekLbl').textContent=searching?`최근 3개월 검색 · 「${$('vQ').value.trim()}」`:label(a,'week');
+  if(searching&&!st.v.all){$('vList').innerHTML='<p class="muted">최근 3개월에서 찾는 중…</p>';return}
   const all=searching?st.v.all:st.v.items,list=all.filter(r=>(!ty||r.type===ty)&&(!ml||r.meal===ml)&&(!no||vTs(r)==='미답변')&&(!q||(r.text+' '+r.menu+' '+r.reply).toLowerCase().includes(q)));
   const cnt=t=>all.filter(r=>r.type===t).length,un=all.filter(r=>vTs(r)==='미답변').length;
   const kb=searching?list:all;const cnt2=t=>kb.filter(r=>r.type===t).length,un2=kb.filter(r=>vTs(r)==='미답변').length;
-  if(searching)$('vKpi').innerHTML=`<div class="card kpi"><div class="muted">검색 결과</div><div class="v">${kb.length}</div><div class="d">${new Set(kb.map(r=>r.date)).size}일 · 전체 기간</div></div>
+  if(searching)$('vKpi').innerHTML=`<div class="card kpi"><div class="muted">검색 결과</div><div class="v">${kb.length}</div><div class="d">${new Set(kb.map(r=>r.date)).size}일 · 최근 3개월</div></div>
    <div class="card kpi"><div class="muted">칭찬</div><div class="v" style="color:var(--up)">${cnt2('칭찬')}</div><div class="d">&nbsp;</div></div>
    <div class="card kpi${cnt2('불만')?' alert':''}"><div class="muted">불만</div><div class="v">${cnt2('불만')}</div><div class="d">건의 ${cnt2('건의')} · 기타 ${cnt2('기타')}</div></div>
    <div class="card kpi"><div class="muted">미답변</div><div class="v">${un2}</div><div class="d">${kb.length?'답변 완료 '+(kb.length-un2)+'건':'&nbsp;'}</div></div>`;
@@ -1372,7 +1373,7 @@ function renderVocList(){
   const ed=can('upload'),del=can('delete'),mo=m=>VMEALS.indexOf(m);
   let h='';
   const dlist=searching?[...new Set(list.map(r=>r.date))].sort().reverse():[0,1,2,3,4,5,6].map(i=>{const d=pd(a);d.setDate(d.getDate()+i);return fmt(d)});
-  if(searching&&!dlist.length)h='<p class="muted">전체 기간에서 찾는 내용이 없어요.</p>';
+  if(searching&&!dlist.length)h='<p class="muted">최근 3개월('+vSince()+' 이후)에서 찾는 내용이 없어요.</p>';
   for(const ds of dlist){
     const dt=pd(ds),rows=list.filter(r=>r.date===ds).sort((x,y)=>mo(x.meal)-mo(y.meal)||String(x.createdAt).localeCompare(String(y.createdAt)));
     const day=st.days[ds],sat=day?agg(day.rows||[]).avg:null;
