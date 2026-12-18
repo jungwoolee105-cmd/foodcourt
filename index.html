@@ -275,7 +275,7 @@ select{min-height:40px;border:1px solid var(--line);border-radius:8px;padding:0 
 
 <div class="grid2">
   <section class="card" id="corners"><h2>코너별 평균</h2><div class="scroll" id="ctab"></div></section>
-  <section class="card" id="lows"><h2>저평점 메뉴 <span class="muted">평균 2.7점 이하</span></h2><div class="scroll" id="ltab"></div></section>
+  <style>#ltab tr[hidden]{display:none!important}</style><section class="card" id="lows"><h2>저평점 메뉴 <span class="muted">평균 2.7점 이하</span></h2><div class="scroll" id="ltab"></div></section>
 </div>
 
 <style>
@@ -356,7 +356,7 @@ tr.lowrow td{background:var(--redbg)}
 .vacts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 @media(max-width:600px){.ditem,.vedit{grid-template-columns:1fr 1fr}.ditem textarea,.vedit textarea{grid-column:1/-1}}
 </style>
-<div class="mnav"><h2>고객의 소리</h2><button class="btn" type="button" id="vBack">← 대시보드로 돌아가기</button></div>
+<div class="mnav"><h2>고객의 소리</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="vGoSearch2">🔍 지난 의견 검색</button><button class="btn" type="button" id="vBack">← 대시보드로 돌아가기</button></div></div>
 <section class="card" id="vUp">
   <div class="vdrop" id="vDrop">
     <button class="btn pri" type="button" id="vPick">VOC 카드 사진 올리기</button>
@@ -371,13 +371,36 @@ tr.lowrow td{background:var(--redbg)}
   <input type="date" id="vDate" aria-label="날짜로 이동" title="날짜를 고르면 그 주로 이동해요">
   <select id="vType" aria-label="유형"><option value="">전체 유형</option><option>칭찬</option><option>불만</option><option>건의</option><option>기타</option></select>
   <select id="vMeal" aria-label="끼니"><option value="">전체 끼니</option><option>조식</option><option>중식</option><option>석식</option></select>
-  <input type="search" id="vQ" placeholder="내용·메뉴 검색">
+  <input type="search" id="vQ" hidden>
   <label class="chk"><input type="checkbox" id="vNo"> 미답변만</label>
 </div>
 <section class="kpis" id="vKpi"></section>
 <div class="vall"><button class="btn sm" type="button" id="vOpenAll">모두 펼치기</button><button class="btn sm" type="button" id="vCloseAll">모두 접기</button></div>
 <section id="vList"></section>
 <p class="muted">요일별로 저장돼요. 이용자 의견 옆의 공감 수는 "↳222", "↳333"처럼 같은 의견에 동의한 표시를 센 거예요. 운영사 답변이 있으면 '답변 완료', 없으면 '미답변'으로 표시돼요.</p>
+</div>
+<div id="spage" hidden>
+<style>
+.sbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.sbar input[type=search]{min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font:inherit;font-size:16px;background:var(--bg);color:var(--ink);flex:1 1 240px}
+.sres td{vertical-align:top;padding:9px 8px}.sres td.t{white-space:normal;min-width:220px}
+.sres mark{background:#ffe58a;color:inherit;border-radius:3px;padding:0 1px}
+.sres .ty{font-weight:700;white-space:nowrap}.ty-칭찬{color:var(--up)}.ty-불만{color:var(--red)}.ty-건의{color:#b26a00}
+.sres .rp{color:var(--sub);font-size:13px;margin-top:4px}.sres a{color:inherit;text-decoration:underline;cursor:pointer;white-space:nowrap}
+</style>
+<div class="mnav"><h2>지난 의견 검색</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="sToVoc">← 고객의 소리로</button><button class="btn" type="button" id="sBack">대시보드</button></div></div>
+<section class="card">
+<form class="sbar" id="sForm">
+  <input type="search" id="sQ" placeholder="찾을 단어 (예: 피자, 고등어, 짜요)" autocomplete="off">
+  <select id="sType" aria-label="유형"><option value="">전체 유형</option><option>칭찬</option><option>불만</option><option>건의</option><option>기타</option></select>
+  <select id="sMeal" aria-label="끼니"><option value="">전체 끼니</option><option>조식</option><option>중식</option><option>석식</option></select>
+  <button class="btn pri" type="submit">검색</button>
+</form>
+<div class="muted" id="sInfo">고객의 소리에 저장된 모든 날짜에서 찾아요. 내용, 메뉴 이름, 운영사 답변에 단어가 들어 있으면 보여줘요.</div>
+</section>
+<section class="kpis" id="sKpi" hidden></section>
+<section class="card" id="sOut" hidden><div class="scroll"><table class="sres"><thead><tr><th>날짜</th><th>끼니</th><th>유형</th><th>메뉴</th><th>내용 / 답변</th><th>상태</th></tr></thead><tbody id="sBody"></tbody></table></div>
+<p class="muted" style="margin-top:8px">날짜를 누르면 그 주의 고객의 소리 화면으로 이동해요.</p></section>
 </div>
 <div id="mpage" hidden>
 <style>
@@ -535,7 +558,8 @@ function render(){
   $('ctab').innerHTML=corners.length?`<table class="stack"><thead><tr><th>코너</th>${meals.map(m=>`<th class="n">${m}</th>`).join('')}<th class="n">전체</th><th class="n">응답</th></tr></thead><tbody>${corners.map(c=>{const rs=cur.filter(r=>r.corner===c);return `<tr><td>${esc(c)}</td>${meals.map(m=>cell(rs.filter(r=>r.meal===m))).join('')}${cell(rs)}<td class="n">${agg(rs).n}</td></tr>`}).join('')}</tbody></table>`:'<p class="muted">이 기간에 평가된 코너가 없어요.</p>';
   // 저평점
   const sorted=lows.slice().sort((x,y)=>agg([x]).avg-agg([y]).avg);
-  $('ltab').innerHTML=sorted.length?`<table class="stack lt"><thead><tr><th>날짜</th><th>메뉴</th><th class="n">평균</th><th class="n">응답</th><th class="n">G/N/B</th></tr></thead><tbody>${sorted.map(r=>`<tr class="lowrow"><td>${label(r.date,'day')}<div class="sb">${esc(r.meal)}</div></td><td class="mn">${esc(r.menu)}${r.G+r.N+r.B<5?' <span class="few" title="응답이 5건 미만이라 점수가 크게 흔들릴 수 있어요">응답 적음</span>':''}<div class="sb">${esc(r.corner)}</div></td><td class="n low">${show(agg([r]).avg)}</td><td class="n">${r.G+r.N+r.B}</td><td class="n">${r.G}/${r.N}/${r.B}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">이 기간에는 2.7점 이하 메뉴가 없어요.</p>';
+  $('ltab').innerHTML=sorted.length?`<table class="stack lt"><thead><tr><th>날짜</th><th>메뉴</th><th class="n">평균</th><th class="n">응답</th><th class="n">G/N/B</th></tr></thead><tbody>${sorted.map((r,i)=>`<tr class="lowrow"${i>=5&&!st.lowAll?' hidden':''}><td>${label(r.date,'day')}<div class="sb">${esc(r.meal)}</div></td><td class="mn">${esc(r.menu)}${r.G+r.N+r.B<5?' <span class="few" title="응답이 5건 미만이라 점수가 크게 흔들릴 수 있어요">응답 적음</span>':''}<div class="sb">${esc(r.corner)}</div></td><td class="n low">${show(agg([r]).avg)}</td><td class="n">${r.G+r.N+r.B}</td><td class="n">${r.G}/${r.N}/${r.B}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">이 기간에는 2.7점 이하 메뉴가 없어요.</p>';
+  if(sorted.length>5)$('ltab').insertAdjacentHTML('beforeend',`<div style="text-align:center;margin-top:10px"><button class="btn sm" type="button" id="lowMore">${st.lowAll?'접기 ▲':`나머지 ${sorted.length-5}개 더 보기 ▼`}</button></div>`);
   // 영향 분석
   renderImpact(cur);
   // 전체
@@ -935,14 +959,52 @@ $('wRetry').onclick=()=>{const fu=auth.currentUser;if(!fu)return;reRequest=true;
 for(const id of ['wBack','vfBack','pfBack'])$(id).onclick=()=>{draft=null;amsg('');auth&&auth.signOut()};
 
 function showView(){
-  const h=location.hash,m=h==='#members'&&can('manage'),v=h==='#voc'&&!!st.me&&st.me.status==='approved';
-  $('dash').hidden=m||v;$('mpage').hidden=!m;$('vpage').hidden=!v;
+  const h=location.hash,m=h==='#members'&&can('manage'),ok=!!st.me&&st.me.status==='approved',v=h==='#voc'&&ok,sv=h==='#search'&&ok;
+  $('dash').hidden=m||v||sv;$('mpage').hidden=!m;$('vpage').hidden=!v;$('spage').hidden=!sv;
   $('goMembers').classList.toggle('pri',m);$('goVoc').classList.toggle('pri',v);
-  document.title='푸드코트 만족도 · '+(m?'회원 관리':v?'고객의 소리':(st.me?ROLES[st.me.role]:''));
-  if(m)renderMembers();else{render();if(v)openVoc()}
+  document.title='푸드코트 만족도 · '+(m?'회원 관리':sv?'지난 의견 검색':v?'고객의 소리':(st.me?ROLES[st.me.role]:''));
+  if(m)renderMembers();else{render();if(v)openVoc();if(sv)openSearch()}
 }
 $('goVoc').onclick=()=>{location.hash=location.hash==='#voc'?'':'voc';window.scrollTo(0,0)};
+$('ltab').addEventListener('click',e=>{if(e.target.id==='lowMore'){st.lowAll=!st.lowAll;render()}});
 $('vBack').onclick=()=>{location.hash='';window.scrollTo(0,0)};
+// --- 지난 의견 검색: VOC 전체에서 단어 찾기 ---
+let sAll=null,sLoading=false;
+const goSearch=()=>{location.hash='search';window.scrollTo(0,0)};
+$('vGoSearch2').onclick=goSearch;
+$('sToVoc').onclick=()=>{location.hash='voc';window.scrollTo(0,0)};
+$('sBack').onclick=()=>{location.hash='';window.scrollTo(0,0)};
+async function sLoad(){
+  if(sLoading||!fs)return;sLoading=true;$('sInfo').textContent='저장된 의견을 불러오는 중…';
+  try{const q=await fs.collection('vocs').get();sAll=q.docs.map(d=>({id:d.id,...d.data()}));
+    const ds=sAll.map(r=>r.date).filter(Boolean).sort();
+    $('sInfo').textContent=sAll.length?`저장된 의견 ${sAll.length}건 (${ds[0]} ~ ${ds[ds.length-1]})에서 찾아요. 내용, 메뉴 이름, 운영사 답변에 단어가 들어 있으면 보여줘요.`:'아직 저장된 고객의 소리가 없어요.'}
+  catch(e){$('sInfo').textContent='불러오지 못했어요: '+fbErr(e)}
+  finally{sLoading=false}
+  sRender();
+}
+function openSearch(){sAll=null;sLoad();setTimeout(()=>$('sQ').focus(),0)}
+function sMark(t,q){t=String(t||'');if(!q)return esc(t);const lo=t.toLowerCase();let i=0,o='',k;while((k=lo.indexOf(q,i))>=0){o+=esc(t.slice(i,k))+'<mark>'+esc(t.slice(k,k+q.length))+'</mark>';i=k+q.length}return o+esc(t.slice(i))}
+function sRender(){
+  const q=$('sQ').value.trim().toLowerCase(),ty=$('sType').value,ml=$('sMeal').value;
+  if(!sAll||!q){$('sKpi').hidden=true;$('sOut').hidden=true;return}
+  const list=sAll.filter(r=>(!ty||r.type===ty)&&(!ml||r.meal===ml)&&[r.text,r.menu,r.reply].join(' ').toLowerCase().includes(q))
+    .sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(a.meal||'').localeCompare(b.meal||''));
+  const c=t=>list.filter(r=>r.type===t).length,un=list.filter(r=>vTs(r)==='미답변').length,days=new Set(list.map(r=>r.date)).size;
+  $('sKpi').hidden=false;
+  $('sKpi').innerHTML=`<div class="card kpi"><div class="muted">찾은 의견</div><div class="v">${list.length}</div><div class="d">${days}일에 걸쳐 있어요</div></div>
+   <div class="card kpi"><div class="muted">칭찬</div><div class="v" style="color:var(--up)">${c('칭찬')}</div><div class="d">&nbsp;</div></div>
+   <div class="card kpi${c('불만')?' alert':''}"><div class="muted">불만</div><div class="v">${c('불만')}</div><div class="d">&nbsp;</div></div>
+   <div class="card kpi"><div class="muted">건의 · 기타</div><div class="v">${c('건의')+c('기타')}</div><div class="d">미답변 ${un}건</div></div>`;
+  $('sOut').hidden=false;
+  const W='일월화수목금토';
+  $('sBody').innerHTML=list.length?list.map(r=>`<tr><td><a data-d="${esc(r.date)}">${esc(r.date)} (${W[pd(r.date).getDay()]})</a></td><td>${esc(r.meal||'')}</td><td class="ty ty-${esc(r.type)}">${esc(r.type||'')}</td><td>${sMark(r.menu,q)}</td>
+    <td class="t">${sMark(r.text,q)}${r.reply&&String(r.reply).trim()?`<div class="rp"><b>답변</b> ${sMark(r.reply,q)}</div>`:''}</td><td>${vTs(r)}</td></tr>`).join('')
+    :'<tr><td colspan="6" class="muted">찾는 단어가 들어간 의견이 없어요.</td></tr>';
+}
+$('sForm').onsubmit=e=>{e.preventDefault();sAll?sRender():sLoad()};
+$('sQ').oninput=()=>{if(sAll)sRender()};$('sType').onchange=sRender;$('sMeal').onchange=sRender;
+$('sBody').onclick=e=>{const a=e.target.closest('a[data-d]');if(!a)return;const d=a.dataset.d;location.hash='voc';setTimeout(()=>{vGo(monday(d));st.v.open&&st.v.open.add(d);renderVocList();window.scrollTo(0,0)},80)};
 $('goMembers').onclick=()=>{location.hash=location.hash==='#members'?'':'members';window.scrollTo(0,0)};
 $('backDash').onclick=()=>{location.hash='';window.scrollTo(0,0)};
 window.addEventListener('hashchange',()=>{if(!$('app').hidden)showView()});
